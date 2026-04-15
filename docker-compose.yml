@@ -1,0 +1,42 @@
+services:
+  flask-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: purandsale-app
+    restart: always
+    environment:
+      FLASK_ENV: container
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: jxc
+      DB_USER: root
+      DB_PASSWORD: jxc_password
+      DB_CHARSET: utf8mb4
+      SECRET_KEY: your-secret-key-change-in-production
+      HOST: 0.0.0.0
+      PORT: 5050
+      MAIL_SERVER: smtp.163.com
+      MAIL_PORT: 465
+      MAIL_USE_SSL: "True"
+      MAIL_USE_TLS: "False"
+      MAIL_USERNAME: ""
+      MAIL_PASSWORD: ""
+    ports:
+      - "5050:5050"
+      - "3306:3306"
+    volumes:
+      - mysql_data:C:\MySQL\data
+      - app_logs:C:\app\logs
+    networks:
+      - purandsale-network
+
+networks:
+  purandsale-network:
+    driver: nat
+
+volumes:
+  mysql_data:
+    driver: local
+  app_logs:
+    driver: local

@@ -1,0 +1,88 @@
+[project]
+name = "purandsale"
+version = "1.0.0"
+description = "Flask 商贸管理系统"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [
+    {name = "Agam"}
+]
+
+dependencies = [
+    "blinker==1.4",
+    "Click==7.0",
+    "Flask==1.0.2",
+    "Flask-Login==0.4.1",
+    "Flask-Mail==0.9.1",
+    "flask-sqlacodegen==1.1.6.1",
+    "Flask-SQLAlchemy==2.3.2",
+    "Flask-WTF==0.14.2",
+    "future==0.17.1",
+    "inflect==2.1.0",
+    "itsdangerous==1.1.0",
+    "javascripthon==0.10",
+    "Jinja2==2.10",
+    "jupyter-echarts-pypkg==0.1.2",
+    "lml==0.0.2",
+    "macropy3==1.1.0b2",
+    "MarkupSafe==1.1.1",
+    "Pillow==5.4.1",
+    "pyecharts==0.5.11",
+    "pyecharts-javascripthon==0.0.6",
+    "pyecharts-jupyter-installer==0.0.3",
+    "PyMySQL==0.9.3",
+    "SQLAlchemy==1.3.0",
+    "Werkzeug==0.14.1",
+    "WTForms==2.2.1",
+    "waitress==2.1.2",
+    "python-dotenv==1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "black==24.3.0",
+    "isort==5.13.2",
+    "flake8==7.0.0",
+    "pre-commit==3.7.0",
+]
+
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+
+[tool.black]
+line-length = 88
+target-version = ["py38"]
+include = '\.pyi?$'
+exclude = '''
+/(
+    \.git
+    | \.hg
+    | \.mypy_cache
+    | \.tox
+    | \.venv
+    | _build
+    | buck-out
+    | build
+    | dist
+    | migrations
+)/
+'''
+
+[tool.isort]
+profile = "black"
+line_length = 88
+multi_line_output = 3
+include_trailing_comma = true
+force_grid_wrap = 0
+use_parentheses = true
+ensure_newline_before_comments = true
+skip = [".git", ".hg", ".mypy_cache", ".tox", ".venv", "_build", "buck-out", "build", "dist", "migrations"]
+
+[project.scripts]
+purandsale = "manage:main"
