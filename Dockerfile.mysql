@@ -1,0 +1,56 @@
+# escape=`
+FROM mcr.microsoft.com/windows/servercore:ltsc2022
+
+SHELL ["powershell", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"]
+
+WORKDIR C:\\mysql
+
+ENV MYSQL_VERSION=8.0.36 `
+    MYSQL_ROOT_PASSWORD=123456 `
+    MYSQL_DATABASE=jxc `
+    MYSQL_USER=jxc_user `
+    MYSQL_PASSWORD=jxc_pass
+
+RUN [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; `
+    Write-Host 'Downloading MySQL...'; `
+    Invoke-WebRequest -Uri 'https://cdn.mysql.com/Downloads/MySQL-8.0/mysql-8.0.36-winx64.zip' -OutFile mysql.zip -UseBasicParsing; `
+    Write-Host 'Extracting MySQL...'; `
+    Expand-Archive mysql.zip -DestinationPath C:\; `
+    Remove-Item mysql.zip; `
+    Rename-Item 'C:\mysql-8.0.36-winx64' C:\mysql-8.0;
+
+RUN $env:PATH = 'C:\mysql-8.0\bin;' + $env:PATH; `
+    [Environment]::SetEnvironmentVariable('PATH', $env:PATH, [EnvironmentVariableTarget]::Machine); `
+    Write-Host 'Initializing MySQL...'; `
+    mysqld --initialize-insecure --console; `
+    Write-Host 'Installing MySQL service...'; `
+    mysqld --install; `
+    Write-Host 'Starting MySQL service...'; `
+    Start-Service MySQL; `
+    Start-Sleep -Seconds 20; `
+    Write-Host 'Configuring root password...'; `
+    mysql -u root -e "ALTER USER 'root'@'localhost' IDENTIFIED BY '123456';"; `
+    Write-Host 'Creating database...'; `
+    mysql -u root -p123456 -e "CREATE DATABASE IF NOT EXISTS jxc CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"; `
+    Write-Host 'Creating application user...'; `
+    mysql -u root -p123456 -e "CREATE USER IF NOT EXISTS 'jxc_user'@'%' IDENTIFIED BY 'jxc_pass';"; `
+    mysql -u root -p123456 -e "GRANT ALL PRIVILEGES ON jxc.* TO 'jxc_user'@'%';"; `
+    mysql -u root -p123456 -e "FLUSH PRIVILEGES;"; `
+    Write-Host 'MySQL configured successfully.';
+
+COPY jxc.sql C:\init.sql
+
+RUN $env:PATH = 'C:\mysql-8.0\bin;' + $env:PATH; `
+    Write-Host 'Importing initial data...'; `
+    Start-Service MySQL; `
+    Start-Sleep -Seconds 10; `
+    mysql -u root -p123456 -D jxc < C:\init.sql; `
+    Write-Host 'Data imported successfully.'; `
+    Stop-Service MySQL;
+
+EXPOSE 3306
+
+HEALTHCHECK --interval=20s --timeout=15s --start-period=60s --retries=5 `
+    CMD powershell -Command "$env:PATH = 'C:\mysql-8.0\bin;' + $env:PATH; try { mysql -u root -p123456 -e 'SELECT 1' | Out-Null; exit 0 } catch { exit 1 }"
+
+CMD powershell -Command "$env:PATH = 'C:\mysql-8.0\bin;' + $env:PATH; Start-Service MySQL; Write-Host 'MySQL started on port 3306'; while ($true) { Start-Sleep -Seconds 3600 }"

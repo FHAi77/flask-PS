@@ -1,0 +1,54 @@
+services:
+  mysql:
+    build:
+      context: .
+      dockerfile: Dockerfile.mysql
+    platform: windows
+    container_name: jxc_mysql
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:C:\mysql-8.0\data
+    networks:
+      - jxc-network
+    healthcheck:
+      test: ["CMD", "powershell", "-Command", "$env:PATH = 'C:\\mysql-8.0\\bin;' + $env:PATH; try { mysql -u root -p123456 -e 'SELECT 1' | Out-Null; exit 0 } catch { exit 1 }"]
+      interval: 20s
+      timeout: 15s
+      retries: 5
+      start_period: 60s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    platform: windows
+    container_name: jxc_web
+    restart: unless-stopped
+    ports:
+      - "5050:5050"
+    environment:
+      - FLASK_ENV=docker
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=jxc
+      - DB_USER=jxc_user
+      - DB_PASSWORD=jxc_pass
+      - DB_CHARSET=utf8mb4
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - jxc-network
+    stdin_open: true
+    tty: true
+
+volumes:
+  mysql_data:
+    name: jxc_mysql_data
+
+networks:
+  jxc-network:
+    name: jxc-network
+    driver: nat
