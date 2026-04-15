@@ -1,0 +1,50 @@
+# Windows MySQL 容器 Dockerfile
+# 基础镜像: Windows Server Core LTSC 2022
+FROM mcr.microsoft.com/windows/servercore:ltsc2022
+
+LABEL maintainer="Agam"
+LABEL description="MySQL 8.0 for Windows Container"
+
+ENV MYSQL_VERSION=8.0.36
+ENV MYSQL_ROOT_PASSWORD=rootpassword
+ENV MYSQL_DATABASE=purandsale
+
+WORKDIR C:\\mysql
+
+RUN powershell -Command \
+    $ErrorActionPreference = 'Stop'; \
+    Write-Host 'Downloading MySQL 8.0.36 from mirror...'; \
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; \
+    $url = 'https://mirrors.aliyun.com/mysql/MySQL-8.0/mysql-8.0.36-winx64.zip'; \
+    try { \
+        Invoke-WebRequest -Uri $url -OutFile 'C:\\mysql.zip' -UseBasicParsing -TimeoutSec 600; \
+    } catch { \
+        Write-Host 'Aliyun mirror failed, trying Huawei mirror...'; \
+        $url = 'https://mirrors.huawei.com/mysql/Downloads/MySQL-8.0/mysql-8.0.36-winx64.zip'; \
+        Invoke-WebRequest -Uri $url -OutFile 'C:\\mysql.zip' -UseBasicParsing -TimeoutSec 600; \
+    }; \
+    Write-Host 'Extracting MySQL...'; \
+    Expand-Archive -Path 'C:\\mysql.zip' -DestinationPath 'C:\\' -Force; \
+    Rename-Item -Path 'C:\\mysql-8.0.36-winx64' -NewName 'C:\\mysql' -ErrorAction SilentlyContinue; \
+    Remove-Item 'C:\\mysql.zip' -Force; \
+    Write-Host 'MySQL extracted successfully.'
+
+RUN powershell -Command \
+    $ErrorActionPreference = 'Stop'; \
+    Write-Host 'Creating MySQL data directory...'; \
+    New-Item -ItemType Directory -Path 'C:\\mysql\\data' -Force | Out-Null; \
+    New-Item -ItemType Directory -Path 'C:\\mysql\\logs' -Force | Out-Null; \
+    Write-Host 'Initializing MySQL...'; \
+    Start-Process -FilePath 'C:\\mysql\\bin\\mysqld.exe' -ArgumentList '--initialize-insecure','--console','--basedir=C:\\mysql','--datadir=C:\\mysql\\data' -NoNewWindow -Wait; \
+    Write-Host 'MySQL initialized successfully.'
+
+COPY my.ini C:\\mysql\\
+
+COPY init-db.ps1 C:\\mysql\\
+
+EXPOSE 3306
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=180s --retries=5 \
+    CMD powershell -Command "& C:\\mysql\\bin\\mysqladmin.exe ping -u root 2>&1 | Out-Null; if ($LASTEXITCODE -eq 0) { exit 0 } else { exit 1 }"
+
+CMD ["powershell", "-File", "C:\\mysql\\init-db.ps1"]

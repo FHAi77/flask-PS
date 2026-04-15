@@ -1,0 +1,77 @@
+services:
+  mysql:
+    build:
+      context: .
+      dockerfile: Dockerfile.mysql
+    container_name: purandsale-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${DB_NAME:-purandsale}
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:C:\mysql\data
+      - ./jxc.sql:C:\init\jxc.sql:ro
+    networks:
+      - purandsale-network
+    healthcheck:
+      test: ["CMD", "powershell", "-Command", "& C:\\mysql\\bin\\mysqladmin.exe ping -u root -p$env:MYSQL_ROOT_PASSWORD 2>&1; if ($LASTEXITCODE -eq 0) { exit 0 } else { exit 1 }"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+
+  flask-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: purandsale-app
+    restart: unless-stopped
+    environment:
+      FLASK_ENV: container
+      SECRET_KEY: ${SECRET_KEY:-your-secret-key-change-in-production}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-purandsale}
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD:-rootpassword}
+      DB_CHARSET: utf8mb4
+      MAIL_SERVER: ${MAIL_SERVER:-smtp.163.com}
+      MAIL_PORT: ${MAIL_PORT:-465}
+      MAIL_USE_SSL: ${MAIL_USE_SSL:-True}
+      MAIL_USE_TLS: ${MAIL_USE_TLS:-False}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      HOST: 0.0.0.0
+      PORT: 5050
+      WAITRESS_THREADS: ${WAITRESS_THREADS:-4}
+      WAITRESS_CONNECTION_LIMIT: ${WAITRESS_CONNECTION_LIMIT:-100}
+    ports:
+      - "${PORT:-5050}:5050"
+    volumes:
+      - app_logs:C:\app\logs
+      - app_uploads:C:\app\uploads
+    networks:
+      - purandsale-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "powershell", "-Command", "try { if ((Invoke-WebRequest -Uri 'http://localhost:5050/' -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200) { exit 0 } else { exit 1 } } catch { exit 1 }"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+networks:
+  purandsale-network:
+    driver: nat
+
+volumes:
+  mysql_data:
+    driver: local
+  app_logs:
+    driver: local
+  app_uploads:
+    driver: local
